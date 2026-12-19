@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "strict": true,
     "target": "ESNext",
     "module": "preserve",
     "moduleResolution": "bundler",
@@ -7,8 +8,16 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "noImplicitAny": true,
+    "noImplicitReturns": true,
     "sourceMap": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "types": ["node"]
   },
-  "include": ["src/**/*", "*.ts", "*.mts"]
+  "include": [
+    "src/**/*",
+    "tests/**/*.ts",
+    "../../shared/**/*.ts",
+    "*.ts",
+    "*.mts"
+  ]
 }

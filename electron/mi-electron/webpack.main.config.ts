@@ -14,7 +14,9 @@ export const mainConfig: Configuration = {
     rules,
   },
   plugins,
+  // Binario nativo: se copia al paquete tal cual (forge.config.mts).
+  externals: { koffi: 'commonjs koffi' },
   resolve: {
-    extensions: ['.js', '.ts', '.jsx', '.tsx', '.css', '.json'],
+    extensions: ['.js', '.ts', '.json'],
   },
 };
