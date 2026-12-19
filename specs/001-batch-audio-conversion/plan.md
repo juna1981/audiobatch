@@ -85,8 +85,9 @@ specs/001-batch-audio-conversion/
 ### Source Code (repository root)
 
 ```text
-shared/                          # tipos y nombres de canal; sin dependencias
-└── ipc-contract.ts
+shared/                          # tipos, canales y perfiles de conversión; sin dependencias
+├── ipc-contract.ts
+└── profiles.ts                  # límites por formato y ajustes preparados, para main y renderer
 
 src/app/                         # renderer (Angular)
 ├── core/                        # acceso a window.audioBatch y estado en signals

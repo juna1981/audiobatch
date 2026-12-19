@@ -9,7 +9,13 @@ import type {
 } from '../../../../shared/ipc-contract';
 import { classifyFfmpegError, classifyFsError } from './errors';
 import { buildFfmpegArgs } from './ffmpeg-args';
-import { planTargets, resolveTarget, type PlannedTarget } from './plan';
+import {
+  canCopy,
+  planTargets,
+  resolveTarget,
+  selectTrack,
+  type PlannedTarget,
+} from './plan';
 import type { ConvertProcess, ConverterPort, FileSystemPort } from './ports';
 import { outputExtension } from './profiles';
 
@@ -143,6 +149,9 @@ export class BatchQueue {
   ): Promise<ConversionErrorCode | null> {
     if (file.probeError) return file.probeError;
     if (!file.audio.length) return 'NO_AUDIO';
+    if (this.options.settings.format === 'copy' && !canCopy(file)) {
+      return 'COPY_INCOMPATIBLE';
+    }
     const path = this.sourcePath(file);
     const stat = await this.options.fs.stat(path);
     if (!stat || stat.sizeBytes !== file.sizeBytes) return 'SOURCE_MISSING';
@@ -185,8 +194,8 @@ export class BatchQueue {
     const { fs, converter, settings } = this.options;
     const input = this.sourcePath(job.file);
     const duration = job.file.durationSec ?? 0;
-    const track =
-      job.file.audio.find((audio) => audio.isDefault) ?? job.file.audio[0];
+    const track = selectTrack(job.file.audio);
+    if (!track) return this.fail(job, 'NO_AUDIO');
 
     const child = converter.start(
       buildFfmpegArgs({

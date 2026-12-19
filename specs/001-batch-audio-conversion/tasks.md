@@ -110,16 +110,16 @@ suelto), destinos no válidos rechazados y huellas de los originales sin cambios
 
 ### Tests
 
-- [ ] T046 [P] [US2] Escribir `ELECTRON/tests/unit/estimate.test.ts`: fórmulas de research.md §10, resultado mayor que el original y aviso de espacio; ampliar `ELECTRON/tests/unit/session.test.ts` con el recálculo de `AppState.estimate`
-- [ ] T047 [P] [US2] Escribir `src/app/features/prepare/format-card.spec.ts`: ajustes preparados, controles desactivados por formato, selección deducida y axe
+- [X] T046 [P] [US2] Escribir `ELECTRON/tests/unit/estimate.test.ts`: fórmulas de research.md §10, resultado mayor que el original y aviso de espacio; ampliar `ELECTRON/tests/unit/session.test.ts` con el recálculo de `AppState.estimate`
+- [X] T047 [P] [US2] Escribir `src/app/features/prepare/format-card.spec.ts`: ajustes preparados, controles desactivados por formato, selección deducida y axe
 
 ### Implementation
 
-- [ ] T048 [P] [US2] Crear `ELECTRON/src/core/estimate.ts`: `outputBytes`, `savedBytes` (`Estimate.savedBytes`, data-model.md), `seconds` y `fitsInDestination`
-- [ ] T049 [US2] En `ELECTRON/src/core/session.ts`, aplicar `normalizeSettings` en `updateSettings` y recalcular `AppState.estimate` al cambiar archivos, destino o ajustes
-- [ ] T050 [US2] En `ELECTRON/src/core/plan.ts` y `ELECTRON/tests/unit/plan.test.ts`, extensión según `ConversionSettings.format` y error `COPY_INCOMPATIBLE` para orígenes que no sean AAC o ALAC
-- [ ] T051 [P] [US2] Crear `src/app/features/prepare/format-card.ts` con Signal Forms: cuatro ajustes preparados con `aria-pressed`, `ConversionSettings.format`, `bitrateKbps`, `channels`, `sampleRateHz`, `mode` y `normalize` (data-model.md), opciones no válidas desactivadas según contracts/ffmpeg.md y texto orientativo del diseño
-- [ ] T052 [US2] En `src/app/features/prepare/convert-card.ts` y `src/app/features/prepare/prepare.ts`, añadir el resumen estimado (tamaño, ahorro o aumento, tiempo, aviso de que puede no caber) y colocar la tarjeta de formato
+- [X] T048 [P] [US2] Crear `ELECTRON/src/core/estimate.ts`: `outputBytes`, `savedBytes` (`Estimate.savedBytes`, data-model.md), `seconds` y `fitsInDestination`
+- [X] T049 [US2] En `ELECTRON/src/core/session.ts`, aplicar `normalizeSettings` en `updateSettings` y recalcular `AppState.estimate` al cambiar archivos, destino o ajustes
+- [X] T050 [US2] En `ELECTRON/src/core/plan.ts` y `ELECTRON/tests/unit/plan.test.ts`, extensión según `ConversionSettings.format` y error `COPY_INCOMPATIBLE` para orígenes que no sean AAC o ALAC
+- [X] T051 [P] [US2] Crear `src/app/features/prepare/format-card.ts` con Signal Forms: cuatro ajustes preparados con `aria-pressed`, `ConversionSettings.format`, `bitrateKbps`, `channels`, `sampleRateHz`, `mode` y `normalize` (data-model.md), opciones no válidas desactivadas según contracts/ffmpeg.md y texto orientativo del diseño
+- [X] T052 [US2] En `src/app/features/prepare/convert-card.ts` y `src/app/features/prepare/prepare.ts`, añadir el resumen estimado (tamaño, ahorro o aumento, tiempo, aviso de que puede no caber) y colocar la tarjeta de formato
 
 **Checkpoint**: historias 1 y 2 funcionan.
 

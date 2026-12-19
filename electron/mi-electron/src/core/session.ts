@@ -10,6 +10,7 @@ import type {
   SourceSelection,
 } from '../../../../shared/ipc-contract';
 import { ProbeError } from './errors';
+import { estimate } from './estimate';
 import { mediaKind } from './media-types';
 import { validateDestination } from './paths';
 import { compareRelativePaths } from './plan';
@@ -303,10 +304,28 @@ export class Session {
     const phaseChanged =
       changes.phase !== undefined && changes.phase !== this.state.phase;
     this.state = { ...this.state, ...changes };
+    if (
+      'source' in changes ||
+      'destination' in changes ||
+      'settings' in changes
+    ) {
+      this.state = { ...this.state, estimate: this.estimateOf(this.state) };
+    }
     const busy =
       this.state.phase === 'converting' || !!this.state.source?.scanning;
     if (phaseChanged || !busy) this.notify();
     else this.notifyLater();
+  }
+
+  /** Estimación del estado; `null` sin origen o mientras analiza. */
+  private estimateOf(state: AppState): AppState['estimate'] {
+    const { source, destination, settings } = state;
+    if (!source || source.scanning) return null;
+    return estimate({
+      files: source.files,
+      settings,
+      freeBytes: destination?.status === 'ok' ? destination.freeBytes : null,
+    });
   }
 
   private notify(): void {

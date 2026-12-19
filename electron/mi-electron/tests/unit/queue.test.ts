@@ -161,6 +161,70 @@ describe('BatchQueue', () => {
     expect(converter.processes).toEqual([]);
   });
 
+  it.each([
+    ['mp3', '.mp3'],
+    ['m4a', '.m4a'],
+    ['opus', '.opus'],
+    ['ogg', '.ogg'],
+    ['flac', '.flac'],
+    ['wav', '.wav'],
+    ['copy', '.m4a'],
+  ] as const)('la extensión de %s es %s', (format, extension) => {
+    const { queue } = setup([media('a.mp4')], { format });
+    expect(queue.snapshot().tasks[0].targetPath).toBe(`E:\\out\\a${extension}`);
+  });
+
+  it('con copia, marca como incompatibles las pistas que no son AAC ni ALAC', async () => {
+    const { queue, converter } = setup(
+      [
+        media('a.mp4', {
+          audio: [
+            { index: 1, codec: 'mp3', bitrateKbps: 128, isDefault: true },
+          ],
+        }),
+      ],
+      { format: 'copy' },
+    );
+    await queue.run();
+    expect(queue.snapshot().tasks[0]).toMatchObject({
+      status: 'error',
+      errorCode: 'COPY_INCOMPATIBLE',
+    });
+    expect(converter.processes).toEqual([]);
+  });
+
+  it('con copia, convierte las pistas AAC sin cambiar nada', async () => {
+    const { queue, converter } = setup([media('a.mp4')], { format: 'copy' });
+    const done = queue.run();
+    await finishAll(converter);
+    await done;
+    expect(statuses(queue)).toEqual(['done']);
+    expect(converter.processes[0].args).toContain('copy');
+  });
+
+  it('sin audio se informa NO_AUDIO antes que COPY_INCOMPATIBLE', async () => {
+    const { queue } = setup([media('a.mp4', { audio: [] })], {
+      format: 'copy',
+    });
+    await queue.run();
+    expect(queue.snapshot().tasks[0].errorCode).toBe('NO_AUDIO');
+  });
+
+  it('usa la pista predeterminada para el mapeo', async () => {
+    const { queue, converter } = setup([
+      media('a.mp4', {
+        audio: [
+          { index: 1, codec: 'aac', bitrateKbps: 128, isDefault: false },
+          { index: 2, codec: 'aac', bitrateKbps: 128, isDefault: true },
+        ],
+      }),
+    ]);
+    const done = queue.run();
+    await finishAll(converter);
+    await done;
+    expect(converter.processes[0].args).toContain('0:2');
+  });
+
   it('salta los que ya existen', async () => {
     const { queue, converter } = setup([media('a.mp4')], {}, [
       'E:\\out\\a.mp3',

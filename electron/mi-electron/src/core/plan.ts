@@ -1,6 +1,10 @@
 /** Reglas de destino de data-model.md. */
 import { win32 } from 'node:path';
-import type { ExistingFilePolicy } from '../../../../shared/ipc-contract';
+import type {
+  AudioTrack,
+  ExistingFilePolicy,
+  MediaFile,
+} from '../../../../shared/ipc-contract';
 import type { FileSystemPort } from './ports';
 
 export interface PlanInput {
@@ -27,6 +31,21 @@ export function compareRelativePaths(a: string, b: string): number {
   const [x, y] = [a.toLowerCase(), b.toLowerCase()];
   if (x !== y) return x < y ? -1 : 1;
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Pista que se convierte: la predeterminada o, si no hay, la primera. */
+export function selectTrack(
+  audio: readonly AudioTrack[],
+): AudioTrack | undefined {
+  return audio.find((track) => track.isDefault) ?? audio[0];
+}
+
+const COPYABLE_CODECS: readonly string[] = ['aac', 'alac'];
+
+/** Si la pista elegida se puede copiar tal cual al contenedor m4a. */
+export function canCopy(file: Pick<MediaFile, 'audio'>): boolean {
+  const track = selectTrack(file.audio);
+  return track !== undefined && COPYABLE_CODECS.includes(track.codec);
 }
 
 const numbered = (stem: string, number: number, extension: string) =>

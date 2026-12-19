@@ -39,6 +39,7 @@ export class AppStore {
   readonly destination = computed(() => this.current().destination);
   readonly settings = computed(() => this.current().settings);
   readonly batch = computed(() => this.current().batch);
+  readonly estimate = computed(() => this.current().estimate);
   /** Fallo de la última orden, si lo hubo. */
   readonly lastError = this.error.asReadonly();
 

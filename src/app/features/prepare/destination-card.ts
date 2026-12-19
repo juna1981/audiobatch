@@ -7,7 +7,7 @@ import { formatBytes } from '../../ui/format';
   selector: 'app-destination-card',
   template: `
     <section class="card" aria-labelledby="destination-title">
-      <h2 id="destination-title" class="step"><span aria-hidden="true">2</span> Destino</h2>
+      <h2 id="destination-title" class="step"><span aria-hidden="true">3</span> Destino</h2>
       <div class="row">
         <output class="path" aria-label="Carpeta de salida">
           {{ destination()?.path ?? 'Ninguna carpeta de salida' }}

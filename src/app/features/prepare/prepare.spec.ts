@@ -85,13 +85,58 @@ describe('Prepare', () => {
   it('envía los cambios de opciones', async () => {
     await publish({ source: source() });
     checkbox('Incluir subcarpetas').click();
-    const select = element.querySelector('select') as HTMLSelectElement;
+    const select = element.querySelector('app-destination-card select') as HTMLSelectElement;
     select.value = 'rename';
     select.dispatchEvent(new Event('change'));
     expect(api.calls).toEqual([
       ['updateSettings', { includeSubfolders: false }],
       ['updateSettings', { onExisting: 'rename' }],
     ]);
+  });
+
+  describe('resumen estimado', () => {
+    const GB = 1024 ** 3;
+    const summaryText = () => element.querySelector('app-convert-card')?.textContent ?? '';
+
+    it('muestra el ahorro y el tamaño desde el original', async () => {
+      await publish({
+        source: source(),
+        destination: destination(),
+        estimate: { outputBytes: GB, savedBytes: 3 * GB, seconds: 14400, fitsInDestination: true },
+      });
+      expect(summaryText()).toContain('~1 GB');
+      expect(summaryText()).toContain('desde 4 GB');
+      expect(summaryText()).toContain('Ahorro aproximado del 75 % · tiempo estimado 4 h 0 min');
+      expect(summaryText()).not.toContain('Puede que no quepa');
+    });
+
+    it('avisa de que el resultado ocupa más que el original', async () => {
+      await publish({
+        source: source(),
+        destination: destination(),
+        estimate: { outputBytes: 5 * GB, savedBytes: -GB, seconds: 600, fitsInDestination: true },
+      });
+      expect(summaryText()).toContain('desde 4 GB');
+      expect(summaryText()).toContain('Ocupará un 25 % más · tiempo estimado 10 min');
+    });
+
+    it('avisa de que puede que no quepa en el destino', async () => {
+      await publish({
+        source: source(),
+        destination: destination(),
+        estimate: { outputBytes: GB, savedBytes: GB, seconds: 60, fitsInDestination: false },
+      });
+      expect(summaryText()).toContain('Puede que no quepa: quedan 412 GB libres en el destino.');
+    });
+
+    it('sin estimación no muestra cifras', async () => {
+      await publish({ source: source(), destination: destination(), estimate: null });
+      expect(element.querySelector('app-convert-card h2')?.textContent).toContain(
+        'Resumen estimado',
+      );
+      expect(summaryText()).not.toContain('~');
+      expect(summaryText()).not.toContain('Ahorro aproximado');
+    });
   });
 
   it('no tiene incidencias de accesibilidad', async () => {

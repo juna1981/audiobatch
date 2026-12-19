@@ -8,6 +8,7 @@ import {
   FakeFs,
   FakeProber,
   flush,
+  probeResult,
 } from '../helpers/fakes';
 
 function setup() {
@@ -264,5 +265,65 @@ describe('Session: lote', () => {
       destination: { path: 'E:\\out', status: 'ok' },
       settings: { onExisting: 'rename' },
     });
+  });
+});
+
+describe('Session: estimación', () => {
+  it('es null sin origen y mientras analiza', async () => {
+    const { session, prober } = setup();
+    prober.hold = true;
+    const scanning = session.selectSource('folder', 'D:\\in');
+    await flush();
+    expect(session.getState().estimate).toBeNull();
+    prober.release();
+    await scanning;
+    expect(session.getState().estimate).not.toBeNull();
+  });
+
+  it('se recalcula al elegir archivos', async () => {
+    const { session } = setup();
+    await session.selectSource('file', 'D:\\in\\b.mp4');
+    expect(session.getState().estimate).toMatchObject({
+      outputBytes: 80000,
+      savedBytes: -79000,
+      fitsInDestination: true,
+    });
+  });
+
+  it('se recalcula al cambiar los ajustes', async () => {
+    const { session } = await ready();
+    expect(session.getState().estimate?.outputBytes).toBe(240000);
+    await session.updateSettings({ bitrateKbps: 128 });
+    expect(session.getState().estimate?.outputBytes).toBe(480000);
+  });
+
+  it('se recalcula al elegir destino y compara con su espacio libre', async () => {
+    const { session, prober } = setup();
+    prober.results.set('b.mp4', probeResult(1_000_000));
+    await session.selectSource('file', 'D:\\in\\b.mp4');
+    expect(session.getState().estimate?.fitsInDestination).toBe(true);
+    await session.selectDestination('E:\\out');
+    expect(session.getState().estimate).toMatchObject({
+      outputBytes: 8_000_000_000,
+      fitsInDestination: false,
+    });
+  });
+
+  it('sin destino válido no compara con el espacio libre', async () => {
+    const { session, prober } = setup();
+    prober.results.set('b.mp4', probeResult(1_000_000));
+    await session.selectSource('file', 'D:\\in\\b.mp4');
+    await session.selectDestination('D:\\in');
+    expect(session.getState().destination?.status).toBe('same-as-source');
+    expect(session.getState().estimate?.fitsInDestination).toBe(true);
+  });
+
+  it('se borra al quitar el origen', async () => {
+    const { session, converter } = await ready();
+    await session.start();
+    await finishAll(converter);
+    await session.whenIdle();
+    await session.reset();
+    expect(session.getState().estimate).toBeNull();
   });
 });

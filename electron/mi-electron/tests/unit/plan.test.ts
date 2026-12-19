@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { planTargets, resolveTarget } from '../../src/core/plan';
+import {
+  canCopy,
+  planTargets,
+  resolveTarget,
+  selectTrack,
+} from '../../src/core/plan';
 import { FakeFs } from '../helpers/fakes';
 
 const files = (...paths: string[]) =>
@@ -98,5 +103,66 @@ describe('resolveTarget', () => {
       targetPath: 'E:\\out\\a (3).mp3',
     });
     expect(reserved.has('e:\\out\\a (3).mp3')).toBe(true);
+  });
+});
+
+describe('selectTrack', () => {
+  const track = (index: number, isDefault: boolean) => ({
+    index,
+    codec: 'aac',
+    bitrateKbps: 128,
+    isDefault,
+  });
+
+  it('elige la pista predeterminada', () => {
+    const audio = [track(1, false), track(2, true)];
+    expect(selectTrack(audio)?.index).toBe(2);
+  });
+
+  it('si ninguna es predeterminada, la primera', () => {
+    const audio = [track(1, false), track(2, false)];
+    expect(selectTrack(audio)?.index).toBe(1);
+  });
+
+  it('sin pistas no elige ninguna', () => {
+    expect(selectTrack([])).toBeUndefined();
+  });
+});
+
+describe('canCopy', () => {
+  const file = (audio: { codec: string; isDefault: boolean }[]) => ({
+    audio: audio.map((track, index) => ({
+      index: index + 1,
+      bitrateKbps: 128,
+      ...track,
+    })),
+  });
+
+  it.each(['aac', 'alac'])('admite copiar la pista %s', (codec) => {
+    expect(canCopy(file([{ codec, isDefault: true }]))).toBe(true);
+  });
+
+  it.each(['mp3', 'opus', 'flac', 'pcm_s16le'])(
+    'no admite copiar la pista %s',
+    (codec) => {
+      expect(canCopy(file([{ codec, isDefault: true }]))).toBe(false);
+    },
+  );
+
+  it('mira la pista elegida y no la primera', () => {
+    const media = file([
+      { codec: 'mp3', isDefault: false },
+      { codec: 'aac', isDefault: true },
+    ]);
+    expect(canCopy(media)).toBe(true);
+    const other = file([
+      { codec: 'aac', isDefault: false },
+      { codec: 'mp3', isDefault: true },
+    ]);
+    expect(canCopy(other)).toBe(false);
+  });
+
+  it('sin pistas no admite copiar', () => {
+    expect(canCopy(file([]))).toBe(false);
   });
 });
