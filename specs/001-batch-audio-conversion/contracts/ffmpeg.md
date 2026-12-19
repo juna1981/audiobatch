@@ -1,8 +1,7 @@
 # Contrato con FFmpeg
 
-> **Por verificar**: esta tabla se basa en la documentación y el comportamiento conocido de los
-> codificadores; no se ha probado con el binario fijado. La implementación debe incluir una
-> prueba que ejecute cada combinación permitida.
+> **Verificado** (2026-12-19): `tests/integration/formats.test.ts` ejecuta con el binario fijado
+> cada combinación permitida y comprueba códec, canales y frecuencia.
 
 ## Análisis
 

@@ -14,7 +14,7 @@ Canales con el prefijo `audiobatch:`.
 | `chooseSourceFolder()` | `preparing` | Selector de carpeta y análisis |
 | `chooseSourceFile()` | `preparing` | Selector de archivo y análisis |
 | `chooseDestination()` | `preparing` | Selector de carpeta y validación |
-| `updateSettings(settings)` | `preparing` | Normaliza y recalcula la estimación |
+| `updateSettings(changes)` | `preparing` | Recibe solo los ajustes que cambian; normaliza y recalcula la estimación |
 | `start()` | `preparing` | Revalida y empieza el lote |
 | `pause()` / `resume()` | `converting` | Suspende o reanuda |
 | `cancel()` | `converting` | Pide confirmación nativa; si acepta, cancela |

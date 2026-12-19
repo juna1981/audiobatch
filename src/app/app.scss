@@ -1,0 +1,26 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.title-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding-left: 12px;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+  font-size: 12px;
+  // Los botones de la ventana los dibuja Windows encima (titleBarOverlay).
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+main {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px 20px;
+}

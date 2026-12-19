@@ -8,7 +8,8 @@ Fecha: 2026-12-19. Cada apartado indica si está **verificado** o **por verifica
   "preload only"); Angular compila el renderer con `ng build`.
 - **Rationale**: cambia lo mínimo y no añade herramientas. Verificado en el código de
   `@electron-forge/plugin-webpack` 8.1.2: admite entradas solo con preload y define
-  `MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY`.
+  `MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY`. En desarrollo hay que desactivar `hot` y `client` del
+  `devServer`: el cliente que inyecta hace `require('events')` y el preload con `sandbox` falla.
 - **Alternatives considered**: compilar Angular con el webpack de Forge (duplica la compilación y
   pierde el builder de Angular); un solo `package.json` con esbuild (reestructura sin necesidad).
 
@@ -32,8 +33,9 @@ Fecha: 2026-12-19. Cada apartado indica si está **verificado** o **por verifica
   `postinstall`. La build compartida ocupa unos 155 MB sin `ffplay`.
 - **Verificado**: la descarga, la suma y el contenido del zip. La política del repositorio
   conserva la última build de cada mes durante dos años.
-- **Por verificar**: que incluye `libmp3lame`, `libopus` y `libvorbis` y que acepta las
-  combinaciones de [contracts/ffmpeg.md](./contracts/ffmpeg.md). No se ha ejecutado el binario.
+- **Verificado al implementar**: incluye `libmp3lame`, `libopus` y `libvorbis`, y acepta todas
+  las combinaciones de [contracts/ffmpeg.md](./contracts/ffmpeg.md)
+  (`tests/integration/formats.test.ts`).
 - **Alternatives considered**: `ffmpeg-static`/`ffprobe-static` (GPL, versiones desfasadas);
   build estática (el doble de tamaño o más); que la persona lo instale (contradice la spec).
 - **Mantenimiento**: a los dos años la release desaparece; habrá que actualizar la versión
@@ -44,7 +46,9 @@ Fecha: 2026-12-19. Cada apartado indica si está **verificado** o **por verifica
 - **Decision**: `NtSuspendProcess`/`NtResumeProcess` de `ntdll` mediante `koffi`.
 - **Rationale**: Windows no admite `SIGSTOP`. Suspender conserva el trabajo hecho y responde al
   instante. `koffi` (MIT, 3.5.1) trae binarios precompilados.
-- **Por verificar**: el comportamiento y el empaquetado.
+- **Verificado** (T015 y T024, 2026-12-19): un FFmpeg suspendido no avanza y al reanudarlo
+  termina con código 0, también dentro de la app empaquetada. Al empaquetar hay que copiar
+  `koffi` y `@koromix/koffi-win32-x64`, donde está el binario.
 - **Alternatives considered**: dejar terminar los archivos en curso (no detiene el avance, contra
   el escenario 3.3); trocear y unir (cortes audibles y mucha complejidad); PowerShell auxiliar
   (frágil).

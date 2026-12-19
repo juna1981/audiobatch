@@ -51,6 +51,8 @@ const config: ForgeConfig = {
     new AutoUnpackNativesPlugin({}),
     new WebpackPlugin({
       mainConfig,
+      // El cliente de recarga hace `require('events')` y un preload con sandbox no puede.
+      devServer: { hot: false, client: false, liveReload: false },
       // Angular compila el renderer; Forge solo compila el preload (research.md §1).
       renderer: {
         config: {

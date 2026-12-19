@@ -147,3 +147,6 @@ out/
 
 # Binarios de FFmpeg (npm run fetch:ffmpeg)
 vendor/
+
+# Salida de webpack
+.webpack/
