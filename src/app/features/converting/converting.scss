@@ -4,6 +4,15 @@
   gap: 16px;
 }
 
+.heading,
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 16px;
+}
+
 h1 {
   margin: 0;
   font-size: 20px;
@@ -11,38 +20,63 @@ h1 {
 
 .total {
   height: 12px;
+  margin-top: 14px;
 }
 
 .note {
-  margin: 8px 0;
+  margin: 8px 0 0;
   font-size: 13px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0 0;
+
+  div {
+    display: flex;
+    flex: 1 1 120px;
+    flex-direction: column-reverse;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
 }
 
-th,
-td {
-  padding: 10px 8px;
-  border-top: 1px solid var(--border);
-  text-align: left;
-}
-
-th {
-  border-top: 0;
+dt {
+  font-size: 12px;
   color: var(--muted);
-  font-weight: 400;
 }
 
-td:first-child {
-  overflow-wrap: anywhere;
+dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+
+  &.active {
+    color: var(--primary);
+  }
 }
 
-td:last-child {
-  width: 30%;
+.list {
+  overflow-x: auto;
+}
+
+p[role='alert'] {
+  margin: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }

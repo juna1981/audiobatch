@@ -5,7 +5,10 @@ import type {
   CommandError,
   CommandResult,
   ConversionSettings,
+  LogEntry,
   MediaFile,
+  RetryTarget,
+  SaveReportResult,
   SourceKind,
   SourceSelection,
 } from '../../../../shared/ipc-contract';
@@ -23,6 +26,7 @@ import type {
 } from './ports';
 import { DEFAULT_SETTINGS, normalizeSettings } from './profiles';
 import { BatchQueue } from './queue';
+import { buildReportCsv, reportFileName } from './report-csv';
 
 const NOTIFY_INTERVAL_MS = 500;
 const PARALLEL_PROBES = 4;
@@ -40,6 +44,10 @@ type Listener = (state: AppState) => void;
 
 const OK: CommandResult = { ok: true };
 const failure = (error: CommandError): CommandResult => ({ ok: false, error });
+const saveFailure = (error: CommandError): SaveReportResult => ({
+  ok: false,
+  error,
+});
 
 export class Session {
   private state: AppState = {
@@ -57,6 +65,7 @@ export class Session {
   private queue: BatchQueue | null = null;
   private batchDone: Promise<void> = Promise.resolve();
   private starting = false;
+  private log: LogEntry[] = [];
 
   constructor(private readonly dependencies: SessionDependencies) {}
 
@@ -150,9 +159,13 @@ export class Session {
         fs,
         converter,
         createId,
+        clock: this.dependencies.clock,
         onChange: () => this.onQueueChange(queue),
+        onLog: (entry) => this.addLog(entry.message, entry),
       });
       this.queue = queue;
+      this.log = [];
+      this.addLog(`Empieza la conversión de ${source.files.length} archivos`);
       this.setState({ phase: 'converting', batch: queue.snapshot() });
       this.batchDone = queue.run();
       return OK;
@@ -161,13 +174,109 @@ export class Session {
     }
   }
 
+  /** Suspende el lote en marcha. */
+  async pause(): Promise<CommandResult> {
+    if (!this.queue || this.state.phase !== 'converting') {
+      return failure('WRONG_PHASE');
+    }
+    if (this.state.batch?.status === 'running') {
+      this.queue.pause();
+      this.addLog('En pausa');
+    }
+    return OK;
+  }
+
+  /** Reanuda un lote en pausa. */
+  async resume(): Promise<CommandResult> {
+    if (!this.queue || this.state.phase !== 'converting') {
+      return failure('WRONG_PHASE');
+    }
+    if (this.state.batch?.status === 'paused') {
+      this.addLog('Se reanuda');
+      this.queue.resume();
+    }
+    return OK;
+  }
+
+  /**
+   * Detiene el lote, descarta lo que está a medias y vuelve a preparar con el mismo
+   * origen, destino y ajustes. La confirmación la pide quien llama.
+   */
+  async cancel(): Promise<CommandResult> {
+    const queue = this.queue;
+    if (!queue || this.state.phase !== 'converting') {
+      return failure('WRONG_PHASE');
+    }
+    await queue.stop();
+    // Otra orden de cancelar puede haber llegado antes.
+    if (this.queue !== queue) return OK;
+    this.queue = null;
+    this.log = [];
+    this.setState({ phase: 'preparing', batch: null });
+    await this.revalidateDestination();
+    return OK;
+  }
+
+  /** Vuelve a poner en cola una tarea con error, o todas con `'all-failed'`. */
+  async retry(target: RetryTarget): Promise<CommandResult> {
+    const queue = this.queue;
+    if (!queue || this.state.phase === 'preparing') {
+      return failure('WRONG_PHASE');
+    }
+    await this.revalidateDestination();
+    if (this.queue !== queue) return failure('WRONG_PHASE');
+    if (this.state.destination?.status !== 'ok') return failure('NOT_READY');
+    if (!queue.retry(target)) return failure('INVALID_ARGUMENT');
+    if (queue.isFinished) this.batchDone = queue.run();
+    return OK;
+  }
+
+  /** Registro detallado del lote actual. */
+  getLog(): LogEntry[] {
+    return [...this.log];
+  }
+
   /** "Nueva conversión": conserva destino y ajustes, sin origen. */
   async reset(): Promise<CommandResult> {
     if (this.state.phase !== 'summary') return failure('WRONG_PHASE');
     this.queue = null;
+    this.log = [];
     this.setState({ phase: 'preparing', source: null, batch: null });
     await this.revalidateDestination();
     return OK;
+  }
+
+  /** Carpeta de salida del lote; solo en el resumen, si no `null`. */
+  outputFolder(): string | null {
+    if (this.state.phase !== 'summary') return null;
+    return this.state.destination?.path ?? null;
+  }
+
+  /** Nombre sugerido para el informe, con la hora del reloj. */
+  reportName(): string {
+    return reportFileName(this.dependencies.clock.now());
+  }
+
+  /**
+   * Guarda el informe CSV del lote en `path`, añadiendo `.csv` si falta. Nunca escribe
+   * sobre un archivo de origen, aunque se llegue a él por otra ruta.
+   */
+  async saveReport(path: string): Promise<SaveReportResult> {
+    const { source, batch } = this.state;
+    if (this.state.phase !== 'summary' || !source || !batch) {
+      return saveFailure('WRONG_PHASE');
+    }
+    const target = /\.csv$/i.test(path) ? path : `${path}.csv`;
+    try {
+      if (await this.isSourceFile(target, source)) {
+        return saveFailure('IO_ERROR');
+      }
+      const csv = buildReportCsv(source.files, batch.tasks, source.rootPath);
+      await this.dependencies.fs.writeText(target, csv);
+      return { ok: true, saved: true };
+    } catch {
+      return saveFailure('IO_ERROR');
+    }
   }
 
   /** Se resuelve cuando no queda ningún lote en marcha. */
@@ -186,10 +295,21 @@ export class Session {
   private onQueueChange(queue: BatchQueue): void {
     if (this.queue !== queue) return;
     const batch = queue.snapshot();
+    if (batch.status === 'finished' && this.state.phase === 'converting') {
+      this.addLog('Conversión terminada');
+    }
     this.setState({
       batch,
       phase: batch.status === 'finished' ? 'summary' : 'converting',
     });
+  }
+
+  private addLog(
+    message: string,
+    { taskId = null, level = 'info' }: Partial<LogEntry> = {},
+  ): void {
+    const time = this.dependencies.clock.now();
+    this.log.push({ time, taskId, level, message });
   }
 
   private async analyze(signal: AbortSignal): Promise<void> {
@@ -275,6 +395,23 @@ export class Session {
     }
   }
 
+  /** Si la ruta es, por identidad en disco, uno de los archivos de origen. */
+  private async isSourceFile(
+    path: string,
+    source: SourceSelection,
+  ): Promise<boolean> {
+    const { fs } = this.dependencies;
+    const target = await fs.stat(path);
+    if (!target) return false;
+    for (const file of source.files) {
+      const original = await fs.stat(
+        win32.join(source.rootPath, file.relativePath),
+      );
+      if (original?.identity === target.identity) return true;
+    }
+    return false;
+  }
+
   private async revalidateDestination(): Promise<void> {
     const path = this.state.destination?.path;
     if (path) await this.checkDestination(path);
@@ -301,8 +438,10 @@ export class Session {
   }
 
   private setState(changes: Partial<AppState>): void {
-    const phaseChanged =
-      changes.phase !== undefined && changes.phase !== this.state.phase;
+    // Un cambio de pantalla o una pausa se notan al momento.
+    const urgent =
+      (changes.phase !== undefined && changes.phase !== this.state.phase) ||
+      (!!changes.batch && changes.batch.status !== this.state.batch?.status);
     this.state = { ...this.state, ...changes };
     if (
       'source' in changes ||
@@ -313,7 +452,7 @@ export class Session {
     }
     const busy =
       this.state.phase === 'converting' || !!this.state.source?.scanning;
-    if (phaseChanged || !busy) this.notify();
+    if (urgent || !busy) this.notify();
     else this.notifyLater();
   }
 

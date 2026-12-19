@@ -13,6 +13,12 @@ export class FakeDesktopApi implements AudioBatchApi {
   readonly calls: [string, ...unknown[]][] = [];
   private state: AppState = EMPTY_STATE;
   private readonly listeners = new Set<(state: AppState) => void>();
+  /** Lo que devolverá `getLog`. */
+  log: LogEntry[] = [];
+  /** Lo que devolverán las órdenes. */
+  result: CommandResult = { ok: true };
+  /** Lo que devolverá `saveReport`. */
+  saveResult: SaveReportResult = { ok: true, saved: false };
 
   /** Cambia el estado y avisa, como haría main. */
   publish(changes: Partial<AppState>): void {
@@ -41,16 +47,17 @@ export class FakeDesktopApi implements AudioBatchApi {
   reset = () => this.record('reset');
   openOutputFolder = () => this.record('openOutputFolder');
 
-  saveReport(): Promise<SaveReportResult> {
-    return Promise.resolve({ ok: true, saved: false });
-  }
+  saveReport = (): Promise<SaveReportResult> => {
+    this.calls.push(['saveReport']);
+    return Promise.resolve(this.saveResult);
+  };
 
   getLog(): Promise<LogEntry[]> {
-    return Promise.resolve([]);
+    return Promise.resolve(this.log);
   }
 
   private record(name: string, ...args: unknown[]): Promise<CommandResult> {
     this.calls.push([name, ...args]);
-    return Promise.resolve({ ok: true });
+    return Promise.resolve(this.result);
   }
 }

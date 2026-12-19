@@ -101,4 +101,6 @@ Fecha: 2026-12-19. Cada apartado indica si está **verificado** o **por verifica
   del original). Tiempo previo con un factor de velocidad fijo por formato; durante la conversión
   se usa la velocidad medida.
 - **Rationale**: sencillo y suficiente para SC-006 con bitrate constante. Los factores de tiempo
-  son orientativos y se calibran al implementar.
+  son orientativos: un 70 % de lo medido el 2026-12-19 con dos conversiones a la vez en un equipo
+  de 12 hilos, a 192 kbps estéreo (MP3 165×, M4A 100×, Opus 131×, OGG 91×, FLAC 708×, WAV 1230×, copia 2844×; MP3
+  normalizado 30×).

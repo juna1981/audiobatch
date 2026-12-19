@@ -327,3 +327,201 @@ describe('Session: estimación', () => {
     expect(session.getState().estimate).toBeNull();
   });
 });
+
+describe('Session: control del lote', () => {
+  const wrongPhase = { ok: false, error: 'WRONG_PHASE' };
+
+  async function converting() {
+    const context = await ready();
+    await context.session.start();
+    await flush();
+    return context;
+  }
+
+  /** Lote terminado con el primer archivo fallido. */
+  async function finishedWithError() {
+    const context = await converting();
+    context.converter.running[0].fail('Invalid data found');
+    await finishAll(context.converter);
+    await context.session.whenIdle();
+    return context;
+  }
+
+  it('fuera de un lote no admite pausar, cancelar ni reintentar', async () => {
+    const { session } = await ready();
+    expect(await session.pause()).toEqual(wrongPhase);
+    expect(await session.resume()).toEqual(wrongPhase);
+    expect(await session.cancel()).toEqual(wrongPhase);
+    expect(await session.retry('all-failed')).toEqual(wrongPhase);
+    expect(session.getLog()).toEqual([]);
+  });
+
+  it('avisa al momento de la pausa y de la reanudación', async () => {
+    const { session, seen } = await converting();
+    await session.pause();
+    expect(seen.at(-1)?.batch?.status).toBe('paused');
+    await session.resume();
+    expect(seen.at(-1)?.batch?.status).toBe('running');
+    await session.shutdown();
+  });
+
+  it('cancelar vuelve a preparar y conserva origen, destino y ajustes', async () => {
+    const { session, converter, fs } = await converting();
+    const { source, destination, settings } = session.getState();
+    expect(await session.cancel()).toEqual({ ok: true });
+    expect(session.getState()).toMatchObject({
+      phase: 'preparing',
+      batch: null,
+      source,
+      destination,
+      settings,
+    });
+    expect(session.getState().estimate).not.toBeNull();
+    expect(converter.processes.every((child) => child.killed)).toBe(true);
+    expect(fs.files().filter((path) => path.startsWith('E:'))).toEqual([]);
+    expect(session.getLog()).toEqual([]);
+    expect(await session.start()).toEqual({ ok: true });
+    await session.shutdown();
+  });
+
+  it('el registro lleva hora, tarea, nivel y mensaje', async () => {
+    const { session, clock } = await converting();
+    clock.advance(1234);
+    await session.pause();
+    const log = session.getLog();
+    expect(log[0]).toMatchObject({ taskId: null, level: 'info', time: 0 });
+    expect(log.at(-1)).toMatchObject({ time: 1234, message: 'En pausa' });
+    await session.shutdown();
+  });
+
+  it('reintenta desde el resumen y vuelve a él', async () => {
+    const { session, converter } = await finishedWithError();
+    expect(session.getState().phase).toBe('summary');
+    expect(session.getLog().some((entry) => entry.level === 'error')).toBe(
+      true,
+    );
+    expect(await session.retry('all-failed')).toEqual({ ok: true });
+    expect(session.getState().phase).toBe('converting');
+    await finishAll(converter);
+    await session.whenIdle();
+    expect(session.getState().phase).toBe('summary');
+    expect(
+      session.getState().batch?.tasks.every((task) => task.status === 'done'),
+    ).toBe(true);
+  });
+
+  it('no reintenta si la carpeta de salida ya no vale', async () => {
+    const { session, fs, converter } = await finishedWithError();
+    const started = converter.processes.length;
+    fs.makeReadOnly('E:\\out');
+    expect(await session.retry('all-failed')).toEqual({
+      ok: false,
+      error: 'NOT_READY',
+    });
+    expect(session.getState()).toMatchObject({
+      phase: 'summary',
+      destination: { status: 'not-writable' },
+    });
+    expect(converter.processes.length).toBe(started);
+  });
+
+  it('rechaza reintentar una tarea que no ha fallado', async () => {
+    const { session } = await finishedWithError();
+    expect(await session.retry('t99')).toEqual({
+      ok: false,
+      error: 'INVALID_ARGUMENT',
+    });
+    expect(session.getState().phase).toBe('summary');
+  });
+
+  it('reset vacía el registro', async () => {
+    const { session } = await finishedWithError();
+    await session.reset();
+    expect(session.getLog()).toEqual([]);
+  });
+});
+
+describe('Session: resumen e informe', () => {
+  /** Lote terminado sin errores. */
+  async function summary() {
+    const context = await ready();
+    await context.session.start();
+    await finishAll(context.converter);
+    await context.session.whenIdle();
+    return context;
+  }
+
+  it('outputFolder es null fuera del resumen y el destino dentro', async () => {
+    const { session } = await ready();
+    expect(session.outputFolder()).toBeNull();
+    const finished = await summary();
+    expect(finished.session.outputFolder()).toBe('E:\\out');
+  });
+
+  it('reportName usa el nombre del informe con la hora del reloj', () => {
+    const { session } = setup();
+    expect(session.reportName()).toMatch(
+      /^informe-conversion-\d{4}-\d{2}-\d{2}-\d{4}\.csv$/,
+    );
+  });
+
+  it('saveReport añade .csv si falta y escribe el informe con BOM', async () => {
+    const { session, fs } = await summary();
+    expect(await session.saveReport('E:\\out\\informe')).toEqual({
+      ok: true,
+      saved: true,
+    });
+    const text = fs.texts.get('e:\\out\\informe.csv');
+    expect(text?.startsWith('\uFEFF')).toBe(true);
+    expect(text).toContain('D:\\in\\a.mp3;');
+    expect(fs.texts.has('e:\\out\\informe.csv.csv')).toBe(false);
+  });
+
+  it('saveReport no duplica la extensión .csv en mayúsculas', async () => {
+    const { session, fs } = await summary();
+    expect(await session.saveReport('E:\\out\\Informe.CSV')).toEqual({
+      ok: true,
+      saved: true,
+    });
+    expect(fs.texts.has('e:\\out\\informe.csv')).toBe(true);
+    expect(fs.texts.has('e:\\out\\informe.csv.csv')).toBe(false);
+  });
+
+  it('saveReport no escribe sobre un archivo de origen, ni por otra ruta', async () => {
+    const { session, fs } = await summary();
+    fs.addAlias('E:\\copia.csv', 'D:\\in\\a.mp3');
+    expect(await session.saveReport('E:\\copia')).toEqual({
+      ok: false,
+      error: 'IO_ERROR',
+    });
+    expect(await session.saveReport('E:\\copia.csv')).toEqual({
+      ok: false,
+      error: 'IO_ERROR',
+    });
+    expect(fs.texts.has('e:\\copia.csv')).toBe(false);
+    expect(fs.identityOf('E:\\copia.csv')).toBe(fs.identityOf('D:\\in\\a.mp3'));
+  });
+
+  it('saveReport informa de IO_ERROR si no se puede escribir', async () => {
+    const { session } = await summary();
+    expect(await session.saveReport('Z:\\no-existe\\informe.csv')).toEqual({
+      ok: false,
+      error: 'IO_ERROR',
+    });
+  });
+
+  it('saveReport y outputFolder solo funcionan en el resumen', async () => {
+    const { session, fs } = await ready();
+    expect(await session.saveReport('E:\\out\\informe.csv')).toEqual({
+      ok: false,
+      error: 'WRONG_PHASE',
+    });
+    expect(fs.texts.size).toBe(0);
+    await session.start();
+    expect(await session.saveReport('E:\\out\\informe.csv')).toEqual({
+      ok: false,
+      error: 'WRONG_PHASE',
+    });
+    await session.shutdown();
+  });
+});

@@ -3,6 +3,7 @@ import started from 'electron-squirrel-startup';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { resolveBinaries } from './adapters/binaries';
+import { confirmQuit } from './adapters/dialogs';
 import { FfmpegConverter } from './adapters/ffmpeg';
 import { FfprobeProber } from './adapters/ffprobe';
 import { NodeFileSystem } from './adapters/file-system';
@@ -10,6 +11,7 @@ import { resumeProcess, suspendProcess } from './adapters/suspend';
 import { Session } from './core/session';
 import { registerIpc } from './ipc';
 import { APP_URL, registerAppScheme, serveApp } from './window/app-protocol';
+import { guardClose } from './window/close-guard';
 
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 
@@ -43,7 +45,7 @@ function setMenu(): void {
   );
 }
 
-function createWindow(): void {
+function createWindow(session: Session): void {
   const window = new BrowserWindow({
     width: 1100,
     height: 720,
@@ -65,6 +67,11 @@ function createWindow(): void {
     },
   });
   mainWindow = window;
+  guardClose(window, {
+    busy: () => session.getState().phase === 'converting',
+    confirm: () => confirmQuit(window),
+    cancel: () => session.cancel(),
+  });
   window.on('closed', () => {
     mainWindow = null;
   });
@@ -128,7 +135,7 @@ function start(): void {
       });
     });
 
-    createWindow();
+    createWindow(session);
   });
 
   app.on('window-all-closed', () => app.quit());

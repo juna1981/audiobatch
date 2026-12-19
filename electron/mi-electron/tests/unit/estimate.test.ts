@@ -137,29 +137,29 @@ describe('estimate: tiempo', () => {
       media({ durationSec: 100 }),
       media({ id: 'f2', durationSec: 10 }),
     ]);
-    expect(one?.seconds).toBeCloseTo(100 / 40);
+    expect(one?.seconds).toBeCloseTo(100 / 120);
     const many = run(
       ['f1', 'f2', 'f3', 'f4'].map((id) => media({ id, durationSec: 100 })),
     );
-    expect(many?.seconds).toBeCloseTo(200 / 40);
+    expect(many?.seconds).toBeCloseTo(200 / 120);
   });
 
   it.each([
-    ['mp3', 40],
-    ['m4a', 60],
-    ['opus', 40],
-    ['ogg', 30],
-    ['flac', 150],
-    ['wav', 300],
-    ['copy', 500],
+    ['mp3', 120],
+    ['m4a', 70],
+    ['opus', 90],
+    ['ogg', 60],
+    ['flac', 500],
+    ['wav', 800],
+    ['copy', 1500],
   ] as const)('el factor de %s es %d', (format, factor) => {
     const result = run([media({ durationSec: 300 })], { format });
     expect(result?.seconds).toBeCloseTo(300 / factor);
   });
 
-  it('normalizar divide el factor entre 3', () => {
+  it('normalizar divide el factor entre 5', () => {
     const result = run([media({ durationSec: 120 })], { normalize: true });
-    expect(result?.seconds).toBeCloseTo(120 / (40 / 3));
+    expect(result?.seconds).toBeCloseTo(120 / (120 / 5));
   });
 });
 

@@ -133,18 +133,18 @@ suelto), destinos no válidos rechazados y huellas de los originales sin cambios
 
 ### Tests
 
-- [ ] T053 [P] [US3] Ampliar `ELECTRON/tests/unit/queue.test.ts`: pausa sin arrancar archivos nuevos, reanudación, cancelación en marcha y en pausa, reintento, velocidad y tiempo restante sin contar pausas, `activeElapsedSec` acumulado tras reintentar, y sobrescritura cancelada con el archivo anterior intacto; ampliar `ELECTRON/tests/unit/session.test.ts` con el registro, la vuelta a `preparing` al cancelar y el reintento desde `summary`
-- [ ] T054 [P] [US3] Escribir `src/app/features/converting/converting.spec.ts`: contadores, estados con texto además de icono, botones, anuncios `aria-live` y axe
+- [X] T053 [P] [US3] Ampliar `ELECTRON/tests/unit/queue.test.ts`: pausa sin arrancar archivos nuevos, reanudación, cancelación en marcha y en pausa, reintento, velocidad y tiempo restante sin contar pausas, `activeElapsedSec` acumulado tras reintentar, y sobrescritura cancelada con el archivo anterior intacto; ampliar `ELECTRON/tests/unit/session.test.ts` con el registro, la vuelta a `preparing` al cancelar y el reintento desde `summary`
+- [X] T054 [P] [US3] Escribir `src/app/features/converting/converting.spec.ts`: contadores, estados con texto además de icono, botones, anuncios `aria-live` y axe
 
 ### Implementation
 
-- [ ] T055 [US3] Añadir a `ELECTRON/src/core/queue.ts` pausa, reanudación, cancelación, reintento (`'all-failed'` o una tarea) y `processedSec`, `totalSec`, `speed`, `etaSec` y `activeElapsedSec` (acumulado entre reintentos) de `Batch` (data-model.md)
-- [ ] T056 [US3] Añadir a `ELECTRON/src/core/session.ts` el registro (`LogEntry.taskId`, `LogEntry.level`), la vuelta a `preparing` al cancelar conservando origen, destino y ajustes, y el reintento desde `summary` con revalidación del destino
-- [ ] T057 [US3] Añadir a `ELECTRON/src/ipc.ts` `pause`, `resume`, `cancel` (con confirmación de `ELECTRON/src/adapters/dialogs.ts`), `retry` y `getLog`, y conectar `ELECTRON/src/adapters/suspend.ts` en `ELECTRON/src/main.ts`
-- [ ] T058 [US3] En `ELECTRON/src/main.ts`, pedir confirmación al cerrar durante una conversión y, si se acepta, cancelar antes de cerrar
-- [ ] T059 [P] [US3] Crear `src/app/ui/status-icon.ts` y `src/app/features/converting/task-list.ts`: tabla con archivo, estado, progreso, duración y resultado, motivo del error y "Reintentar"
-- [ ] T060 [P] [US3] Crear `src/app/features/converting/log-dialog.ts` ("Ver registro", `<dialog>`)
-- [ ] T061 [US3] Completar `src/app/features/converting/converting.ts`: cabecera con formato y destino, porcentaje, duración procesada, tiempo restante, velocidad, contadores (incluidos los saltados si los hay), "Pausar"/"Reanudar", "Cancelar", registro y anuncios `aria-live` de contadores y errores
+- [X] T055 [US3] Añadir a `ELECTRON/src/core/queue.ts` pausa, reanudación, cancelación, reintento (`'all-failed'` o una tarea) y `processedSec`, `totalSec`, `speed`, `etaSec` y `activeElapsedSec` (acumulado entre reintentos) de `Batch` (data-model.md)
+- [X] T056 [US3] Añadir a `ELECTRON/src/core/session.ts` el registro (`LogEntry.taskId`, `LogEntry.level`), la vuelta a `preparing` al cancelar conservando origen, destino y ajustes, y el reintento desde `summary` con revalidación del destino
+- [X] T057 [US3] Añadir a `ELECTRON/src/ipc.ts` `pause`, `resume`, `cancel` (con confirmación de `ELECTRON/src/adapters/dialogs.ts`), `retry` y `getLog`, y conectar `ELECTRON/src/adapters/suspend.ts` en `ELECTRON/src/main.ts`
+- [X] T058 [US3] En `ELECTRON/src/main.ts`, pedir confirmación al cerrar durante una conversión y, si se acepta, cancelar antes de cerrar
+- [X] T059 [P] [US3] Crear `src/app/ui/status-icon.ts` y `src/app/features/converting/task-list.ts`: tabla con archivo, estado, progreso, duración y resultado, motivo del error y "Reintentar"
+- [X] T060 [P] [US3] Crear `src/app/features/converting/log-dialog.ts` ("Ver registro", `<dialog>`)
+- [X] T061 [US3] Completar `src/app/features/converting/converting.ts`: cabecera con formato y destino, porcentaje, duración procesada, tiempo restante, velocidad, contadores (incluidos los saltados si los hay), "Pausar"/"Reanudar", "Cancelar", registro y anuncios `aria-live` de contadores y errores
 
 **Checkpoint**: historias 1 a 3 funcionan.
 
@@ -160,14 +160,14 @@ suelto), destinos no válidos rechazados y huellas de los originales sin cambios
 
 ### Tests
 
-- [ ] T062 [P] [US4] Escribir `ELECTRON/tests/unit/report-csv.test.ts`: contracts/report-csv.md, escapado y neutralización de fórmulas; ampliar `ELECTRON/tests/unit/session.test.ts`: `saveReport` añade `.csv` y no escribe sobre un archivo de origen
-- [ ] T063 [P] [US4] Escribir `src/app/features/summary/summary.spec.ts`: cifras (tamaños solo de los convertidos y tiempo acumulado), ahorro o aumento, errores, acciones y axe
+- [X] T062 [P] [US4] Escribir `ELECTRON/tests/unit/report-csv.test.ts`: contracts/report-csv.md, escapado y neutralización de fórmulas; ampliar `ELECTRON/tests/unit/session.test.ts`: `saveReport` añade `.csv` y no escribe sobre un archivo de origen
+- [X] T063 [P] [US4] Escribir `src/app/features/summary/summary.spec.ts`: cifras (tamaños solo de los convertidos y tiempo acumulado), ahorro o aumento, errores, acciones y axe
 
 ### Implementation
 
-- [ ] T064 [P] [US4] Crear `ELECTRON/src/core/report-csv.ts` según contracts/report-csv.md
-- [ ] T065 [US4] Añadir `openOutputFolder` y `saveReport` en `ELECTRON/src/core/session.ts`, `ELECTRON/src/adapters/dialogs.ts` y `ELECTRON/src/ipc.ts`; `saveReport` fuerza la extensión `.csv` y no escribe si la ruta es, por identidad, un archivo de origen (contracts/report-csv.md)
-- [ ] T066 [US4] Completar `src/app/features/summary/summary.ts`: tiempo empleado (acumulado), tamaño original y final y diferencia (solo de los archivos convertidos), bloque de errores con "Reintentar", formato, carpetas y los botones "Abrir carpeta de salida", "Guardar informe (CSV)" y "Nueva conversión"
+- [X] T064 [P] [US4] Crear `ELECTRON/src/core/report-csv.ts` según contracts/report-csv.md
+- [X] T065 [US4] Añadir `openOutputFolder` y `saveReport` en `ELECTRON/src/core/session.ts`, `ELECTRON/src/adapters/dialogs.ts` y `ELECTRON/src/ipc.ts`; `saveReport` fuerza la extensión `.csv` y no escribe si la ruta es, por identidad, un archivo de origen (contracts/report-csv.md)
+- [X] T066 [US4] Completar `src/app/features/summary/summary.ts`: tiempo empleado (acumulado), tamaño original y final y diferencia (solo de los archivos convertidos), bloque de errores con "Reintentar", formato, carpetas y los botones "Abrir carpeta de salida", "Guardar informe (CSV)" y "Nueva conversión"
 
 **Checkpoint**: las cuatro historias funcionan.
 
@@ -175,11 +175,11 @@ suelto), destinos no válidos rechazados y huellas de los originales sin cambios
 
 ## Phase 7: Polish
 
-- [ ] T067 [P] Sustituir `README.md` (ahora en UTF-16 parcial y con el texto de Angular CLI) por uno en UTF-8 con preparación, ejecución, pruebas, empaquetado y licencia de FFmpeg
-- [ ] T068 Revisar las tres pantallas en la app real según el escenario 10 de quickstart.md (teclado, Narrador, contraste con axe DevTools, zoom al 200 %) y corregir en `src/app/`
-- [ ] T069 Medir con 500 archivos (SC-005), comprobar SC-007 y completar un lote de 24 archivos y 38 horas con uno defectuoso (SC-004; vale audio sintético); calibrar los factores de tiempo en `ELECTRON/src/core/estimate.ts`
-- [ ] T070 Ejecutar todas las comprobaciones de `specs/001-batch-audio-conversion/quickstart.md` (incluido `npm run lint` en `ELECTRON/`) y corregir lo que falle
-- [ ] T071 Compilar Angular con `npm run build` en la raíz, generar el instalador con `npm run make` en `ELECTRON/`, instalarlo en un equipo sin FFmpeg y repetir los escenarios 1 y 6
+- [X] T067 [P] Sustituir `README.md` (ahora en UTF-16 parcial y con el texto de Angular CLI) por uno en UTF-8 con preparación, ejecución, pruebas, empaquetado y licencia de FFmpeg
+- [ ] T068 Revisar las tres pantallas en la app real según el escenario 10 de quickstart.md (teclado, Narrador, contraste con axe DevTools, zoom al 200 %) y corregir en `src/app/` (2026-12-19: axe, teclado, foco y zoom al 200 % comprobados en la app sin empaquetar; faltan el Narrador y axe DevTools)
+- [X] T069 Medir con 500 archivos (SC-005), comprobar SC-007 y completar un lote de 24 archivos y 38 horas con uno defectuoso (SC-004; vale audio sintético); calibrar los factores de tiempo en `ELECTRON/src/core/estimate.ts`
+- [X] T070 Ejecutar todas las comprobaciones de `specs/001-batch-audio-conversion/quickstart.md` (incluido `npm run lint` en `ELECTRON/`) y corregir lo que falle (2026-12-19: escenarios 1 a 9 comprobados; el 10 queda en T068)
+- [ ] T071 Compilar Angular con `npm run build` en la raíz, generar el instalador con `npm run make` en `ELECTRON/`, instalarlo en un equipo sin FFmpeg y repetir los escenarios 1 y 6 (2026-12-19: instalador generado y app empaquetada arranca; falta instalarlo y repetir los escenarios 1 y 6)
 
 ---
 

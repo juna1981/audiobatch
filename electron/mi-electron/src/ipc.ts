@@ -1,9 +1,11 @@
 /** Manejadores de las órdenes del renderer (contracts/ipc.md). */
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { win32 } from 'node:path';
 import {
   IPC_CHANNELS,
   type CommandError,
   type CommandResult,
+  type SaveReportResult,
 } from '../../../shared/ipc-contract';
 import * as dialogs from './adapters/dialogs';
 import type { Session } from './core/session';
@@ -59,6 +61,11 @@ export function registerIpc({ session, window, isAppUrl }: IpcOptions): void {
     return session.getState();
   });
 
+  ipcMain.handle(IPC_CHANNELS.getLog, (event) => {
+    if (!isTrusted(event)) throw new Error('Emisor no permitido');
+    return session.getLog();
+  });
+
   pick(IPC_CHANNELS.chooseSourceFolder, dialogs.chooseSourceFolder, (path) =>
     session.selectSource('folder', path),
   );
@@ -77,6 +84,39 @@ export function registerIpc({ session, window, isAppUrl }: IpcOptions): void {
   });
   command(IPC_CHANNELS.start, () => session.start());
   command(IPC_CHANNELS.reset, () => session.reset());
+  command(IPC_CHANNELS.pause, () => session.pause());
+  command(IPC_CHANNELS.resume, () => session.resume());
+  command(IPC_CHANNELS.cancel, async () => {
+    const parent = window();
+    if (!parent || session.getState().phase !== 'converting') {
+      return failure('WRONG_PHASE');
+    }
+    return (await dialogs.confirmCancel(parent))
+      ? session.cancel()
+      : { ok: true };
+  });
+  command(IPC_CHANNELS.retry, async (target) =>
+    typeof target === 'string'
+      ? session.retry(target)
+      : failure('INVALID_ARGUMENT'),
+  );
+  command(IPC_CHANNELS.openOutputFolder, async () => {
+    const folder = session.outputFolder();
+    if (!folder) return failure('WRONG_PHASE');
+    return (await dialogs.openFolder(folder))
+      ? { ok: true }
+      : failure('IO_ERROR');
+  });
+  command(IPC_CHANNELS.saveReport, async (): Promise<SaveReportResult> => {
+    const parent = window();
+    const folder = session.outputFolder();
+    if (!parent || !folder) return { ok: false, error: 'WRONG_PHASE' };
+    const path = await dialogs.chooseReportPath(
+      parent,
+      win32.join(folder, session.reportName()),
+    );
+    return path ? session.saveReport(path) : { ok: true, saved: false };
+  });
 
   session.subscribe((state) => {
     const target = window();

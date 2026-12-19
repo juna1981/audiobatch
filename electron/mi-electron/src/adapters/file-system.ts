@@ -10,6 +10,7 @@ import {
   rm,
   stat,
   statfs,
+  writeFile,
 } from 'node:fs/promises';
 import { join, parse, relative } from 'node:path';
 import { promisify } from 'node:util';
@@ -136,5 +137,9 @@ export class NodeFileSystem implements FileSystemPort {
 
   remove(path: string): Promise<void> {
     return rm(path, { force: true });
+  }
+
+  writeText(path: string, content: string): Promise<void> {
+    return writeFile(path, content, 'utf8');
   }
 }

@@ -1,67 +1,107 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
 import type { ConversionTask, TaskStatus } from '../../../../shared/ipc-contract';
 import { AppStore } from '../../core/app-store';
 import { ERROR_MESSAGES, formatDuration, formatSettings } from '../../ui/format';
 import { ProgressBar } from '../../ui/progress-bar';
+import { LogDialog } from './log-dialog';
+import { TaskList } from './task-list';
 
-const STATUS_LABELS: Record<TaskStatus, string> = {
-  queued: 'En cola',
-  converting: 'Convirtiendo',
-  done: 'Listo',
-  skipped: 'Saltado',
-  error: 'Con error',
-};
+const SPEED = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 
 @Component({
   selector: 'app-converting',
-  imports: [ProgressBar],
+  imports: [LogDialog, ProgressBar, TaskList],
   template: `
     @if (store.batch(); as batch) {
       <section class="card">
-        <h1 tabindex="-1">Convirtiendo… {{ finished() }} de {{ batch.tasks.length }} archivos</h1>
-        <p class="note">{{ format() }} → {{ store.destination()?.path }}</p>
+        <div class="heading">
+          <h1 tabindex="-1">
+            {{ paused() ? 'En pausa:' : 'Convirtiendo…' }} {{ finished() }} de
+            {{ batch.tasks.length }} archivos
+          </h1>
+          <p class="note">{{ format() }} → {{ store.destination()?.path }}</p>
+        </div>
         <app-progress-bar class="total" [value]="total()" label="Avance total" />
-        <p class="note">{{ detail() }}</p>
+        <div class="details">
+          <p class="note">{{ detail() }}</p>
+          <p class="note">{{ pace() }}</p>
+        </div>
+        <dl>
+          <div>
+            <dt>Terminados</dt>
+            <dd>{{ counts().done }}</dd>
+          </div>
+          <div>
+            <dt>En curso</dt>
+            <dd class="active">{{ counts().converting }}</dd>
+          </div>
+          <div>
+            <dt>En cola</dt>
+            <dd>{{ counts().queued }}</dd>
+          </div>
+          <div>
+            <dt>Con error</dt>
+            <dd [class.error]="counts().error">{{ counts().error }}</dd>
+          </div>
+          @if (counts().skipped) {
+            <div>
+              <dt>Saltados</dt>
+              <dd>{{ counts().skipped }}</dd>
+            </div>
+          }
+        </dl>
       </section>
 
-      <section class="card">
-        <table aria-label="Archivos">
-          <thead>
-            <tr>
-              <th scope="col">Archivo</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Progreso</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (task of batch.tasks; track task.id) {
-              <tr>
-                <td>{{ name(task) }}</td>
-                <td [class.error]="task.status === 'error'">{{ status(task) }}</td>
-                <td>
-                  <app-progress-bar [value]="task.progress" [label]="'Avance de ' + name(task)" />
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+      <section class="card list">
+        <app-task-list
+          [tasks]="batch.tasks"
+          [files]="store.source()?.files ?? []"
+          [paused]="paused()"
+          (retry)="store.retry($event)"
+        />
       </section>
+
+      <p role="alert" class="error">{{ failure() }}</p>
+
+      <div class="actions">
+        <button type="button" class="link" (click)="log.open()">Ver registro</button>
+        <div class="row">
+          <button type="button" class="button" (click)="togglePause()">
+            {{ paused() ? 'Reanudar' : 'Pausar' }}
+          </button>
+          <button type="button" class="button" (click)="store.cancel()">Cancelar</button>
+        </div>
+      </div>
+
+      <app-log-dialog #log />
     }
+    <p role="status" class="visually-hidden">{{ announcement() }}</p>
   `,
   styleUrl: './converting.scss',
 })
 export class Converting {
   protected readonly store = inject(AppStore);
 
-  private readonly names = computed(
-    () => new Map(this.store.source()?.files.map((file) => [file.id, file.relativePath])),
-  );
+  private readonly tasks = computed(() => this.store.batch()?.tasks ?? []);
 
-  protected readonly finished = computed(
-    () =>
-      this.store.batch()?.tasks.filter((task) => !['queued', 'converting'].includes(task.status))
-        .length ?? 0,
-  );
+  protected readonly paused = computed(() => this.store.batch()?.status === 'paused');
+
+  protected readonly counts = computed(() => {
+    const counts: Record<TaskStatus, number> = {
+      queued: 0,
+      converting: 0,
+      done: 0,
+      skipped: 0,
+      error: 0,
+    };
+    this.tasks().forEach((task) => counts[task.status]++);
+    return counts;
+  });
+
+  protected readonly finished = computed(() => {
+    const { done, skipped, error } = this.counts();
+    return done + skipped + error;
+  });
 
   /** Por duración; si no se conoce ninguna, por número de archivos. */
   protected readonly total = computed(() => {
@@ -85,12 +125,53 @@ export class Converting {
       : percent;
   });
 
-  protected name(task: ConversionTask): string {
-    return this.names().get(task.fileId) ?? task.targetPath;
-  }
+  /** Tiempo restante y velocidad medida. */
+  protected readonly pace = computed(() => {
+    const batch = this.store.batch();
+    if (!batch) return '';
+    if (batch.speed === null || batch.etaSec === null) return 'Calculando el tiempo restante…';
+    const speed = SPEED.format(batch.speed >= 10 ? Math.round(batch.speed) : batch.speed);
+    const left = formatDuration(batch.etaSec);
+    const prefix = /^1 (s|min)$/.test(left) ? 'Queda' : 'Quedan unos';
+    return `${prefix} ${left} · ${speed}× tiempo real`;
+  });
 
-  protected status(task: ConversionTask): string {
-    const label = STATUS_LABELS[task.status];
-    return task.errorCode ? `${label}: ${ERROR_MESSAGES[task.errorCode]}` : label;
+  private readonly failed = computed(() => this.tasks().filter((task) => task.status === 'error'));
+
+  /** El último error que ha aparecido, para anunciarlo. */
+  private readonly latestError = linkedSignal<ConversionTask[], ConversionTask | undefined>({
+    source: this.failed,
+    computation: (failed, previous) =>
+      failed.find((task) => !previous?.source.some((old) => old.id === task.id)) ??
+      failed.find((task) => task.id === previous?.value?.id),
+  });
+
+  /** Lo que se lee al lector de pantalla: cambia con los contadores, no con el porcentaje. */
+  protected readonly announcement = computed(() => {
+    const total = this.tasks().length;
+    if (!total) return '';
+    const parts = [
+      `${this.finished()} de ${total} archivos procesados, ${this.counts().error} con error.`,
+    ];
+    if (this.paused()) parts.unshift('Conversión en pausa.');
+    const latest = this.latestError();
+    if (latest) {
+      const file = this.store.source()?.files.find((item) => item.id === latest.fileId);
+      const reason = ERROR_MESSAGES[latest.errorCode ?? 'UNKNOWN'];
+      parts.push(`Error en ${file?.relativePath ?? latest.targetPath}: ${reason}.`);
+    }
+    return parts.join(' ');
+  });
+
+  protected readonly failure = computed(() => {
+    const error = this.store.lastError();
+    if (!error) return '';
+    return error === 'NOT_READY'
+      ? 'No se puede reintentar: revisa la carpeta de salida.'
+      : 'No se ha podido completar la acción.';
+  });
+
+  protected togglePause(): void {
+    void (this.paused() ? this.store.resume() : this.store.pause());
   }
 }

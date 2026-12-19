@@ -87,7 +87,8 @@ specs/001-batch-audio-conversion/
 ```text
 shared/                          # tipos, canales y perfiles de conversión; sin dependencias
 ├── ipc-contract.ts
-└── profiles.ts                  # límites por formato y ajustes preparados, para main y renderer
+├── profiles.ts                  # límites por formato y ajustes preparados, para main y renderer
+└── error-messages.ts            # texto de cada error, para la interfaz y el registro
 
 src/app/                         # renderer (Angular)
 ├── core/                        # acceso a window.audioBatch y estado en signals

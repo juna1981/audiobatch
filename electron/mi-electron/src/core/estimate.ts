@@ -7,19 +7,19 @@ import type {
 } from '../../../../shared/ipc-contract';
 import { canCopy, selectTrack } from './plan';
 
-/** Veces el tiempo real a las que va una conversión de cada formato (orientativo, ver T069). */
+/** Veces el tiempo real a las que va una conversión de cada formato (research.md §10). */
 export const SPEED_FACTORS: Readonly<Record<OutputFormat, number>> = {
-  mp3: 40,
-  m4a: 60,
-  opus: 40,
-  ogg: 30,
-  flac: 150,
-  wav: 300,
-  copy: 500,
+  mp3: 120,
+  m4a: 70,
+  opus: 90,
+  ogg: 60,
+  flac: 500,
+  wav: 800,
+  copy: 1500,
 };
 
 /** Factor que se aplica al normalizar el volumen. */
-const NORMALIZE_SLOWDOWN = 3;
+const NORMALIZE_SLOWDOWN = 5;
 /** FLAC ocupa aproximadamente este porcentaje del WAV equivalente. */
 const FLAC_RATIO = 0.55;
 /** Bytes por muestra del WAV de salida (PCM de 16 bits). */

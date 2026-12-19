@@ -42,6 +42,8 @@ export interface FileSystemPort {
   rename(from: string, to: string): Promise<void>;
   /** Borra un archivo; no falla si no existe. */
   remove(path: string): Promise<void>;
+  /** Escribe un texto en UTF-8, sustituyendo el archivo si existe. */
+  writeText(path: string, content: string): Promise<void>;
 }
 
 export interface ProbeResult {

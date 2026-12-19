@@ -29,6 +29,8 @@ export class FakeFs implements FileSystemPort {
   private nextIdentity = 1;
   private readonly readOnly = new Set<string>();
   private readonly unreadable = new Set<string>();
+  /** Textos escritos, por ruta (clave en minúsculas). */
+  readonly texts = new Map<string, string>();
 
   constructor(files: string[] = [], directories: string[] = []) {
     directories.forEach((path) => this.addDirectory(path));
@@ -169,6 +171,17 @@ export class FakeFs implements FileSystemPort {
   async remove(path: string): Promise<void> {
     this.nodes.delete(this.resolveKey(path));
   }
+
+  /** Como el disco: falla si la carpeta no existe. */
+  async writeText(path: string, content: string): Promise<void> {
+    if (!this.nodes.has(key(win32.dirname(path)))) {
+      throw Object.assign(new Error(path), { code: 'ENOENT' });
+    }
+    if (!this.nodes.has(this.resolveKey(path))) {
+      this.addFile(path, Buffer.byteLength(content));
+    }
+    this.texts.set(this.resolveKey(path), content);
+  }
 }
 
 export const probeResult = (durationSec = 10): ProbeResult => ({
@@ -200,6 +213,7 @@ export class FakeProber implements ProberPort {
 
 export class FakeProcess implements ConvertProcess {
   killed = false;
+  suspended = false;
   private finish!: (exit: ConvertExit) => void;
   readonly done = new Promise<ConvertExit>((resolve) => {
     this.finish = resolve;
@@ -227,9 +241,13 @@ export class FakeProcess implements ConvertProcess {
     this.finish({ code: 1, errorTail });
   }
 
-  suspend(): void {}
+  suspend(): void {
+    this.suspended = true;
+  }
 
-  resume(): void {}
+  resume(): void {
+    this.suspended = false;
+  }
 
   kill(): void {
     this.killed = true;

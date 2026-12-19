@@ -4,6 +4,8 @@ import type {
   CommandError,
   CommandResult,
   ConversionSettings,
+  LogEntry,
+  RetryTarget,
 } from '../../../shared/ipc-contract';
 import { DESKTOP_API } from './desktop-api';
 
@@ -84,6 +86,50 @@ export class AppStore {
   /** "Nueva conversión". */
   reset(): Promise<void> {
     return this.run(this.api.reset());
+  }
+
+  /** Pausa la conversión. */
+  pause(): Promise<void> {
+    return this.run(this.api.pause());
+  }
+
+  /** Reanuda la conversión. */
+  resume(): Promise<void> {
+    return this.run(this.api.resume());
+  }
+
+  /** Pide cancelar; main pide la confirmación. */
+  cancel(): Promise<void> {
+    return this.run(this.api.cancel());
+  }
+
+  /** Reintenta una tarea con error, o todas con `'all-failed'`. */
+  retry(target: RetryTarget): Promise<void> {
+    return this.run(this.api.retry(target));
+  }
+
+  /** Abre la carpeta de salida en el Explorador de Windows. */
+  openOutputFolder(): Promise<void> {
+    return this.run(this.api.openOutputFolder());
+  }
+
+  /**
+   * Pide dónde guardar el informe CSV.
+   * Devuelve `true` si se guardó y `false` si se canceló o falló; en ese caso `lastError` lo explica.
+   */
+  async saveReport(): Promise<boolean> {
+    this.error.set(null);
+    const result = await this.api.saveReport();
+    if (!result.ok) {
+      this.error.set(result.error);
+      return false;
+    }
+    return result.saved;
+  }
+
+  /** Registro detallado del lote. */
+  getLog(): Promise<LogEntry[]> {
+    return this.api.getLog();
   }
 
   private async run(command: Promise<CommandResult>): Promise<void> {
